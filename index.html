@@ -1754,6 +1754,7 @@ function punchOut() {
 function deletePunch(date) {
   if (!confirm(`${date} の打刻を削除しますか？`)) return;
   DB.punches = DB.punches.filter(p => p.date !== date);
+  editingDate = null; // 削除したら編集フォームを閉じる
   SYNC.push();
   refreshPunchUI();
   showToast('削除しました');
@@ -2060,6 +2061,7 @@ function addShift() {
 function deleteShift(id) {
   if (!confirm('このシフトを削除しますか？')) return;
   DB.shifts = DB.shifts.filter(s => s.id !== id);
+  editingShiftId = null; // 削除したら編集フォームを閉じる
   SYNC.push();
   autoCalcWeeklyDays();
   renderShiftList();
