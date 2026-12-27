@@ -1604,6 +1604,7 @@ function restoreAutoBackup(key) {
   if (d.targetHours !== undefined) DB.targetHours = d.targetHours;
   if (d.simSettings) DB.simSettings = d.simSettings;
   SYNC.push();
+  refreshMonthSelectors();
   refreshPunchUI();
   renderShiftList();
   renderSummary();
@@ -1666,6 +1667,7 @@ function importBackup(event) {
       updateWageDisplay();
       updateTransportDisplay();
       renderMonthlyRatesList();
+      refreshMonthSelectors();
       refreshPunchUI();
       renderShiftList();
       renderSummary();
@@ -2857,34 +2859,46 @@ function renderSummaryCalendar(ym, days) {
 }
 
 // ---- タブ用月セレクター共通初期化 ----
+// データのある月をすべて選べるようにする（年をまたいでも過去の記録を見られる）
 function initTabMonthSelector(id) {
   const sel = document.getElementById(id);
   if (!sel) return;
-  const year = new Date().getFullYear();
-  const cur  = `${year}-${pad(new Date().getMonth()+1)}`;
-  for (let m = 1; m <= 12; m++) {
-    const val = `${year}-${pad(m)}`;
+  const now = new Date();
+  const cur = `${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+
+  // 記録のある月を集める
+  const set = new Set();
+  for (const p of DB.punches) if (p.date) set.add(p.date.substring(0, 7));
+  for (const s of DB.shifts)  if (s.date) set.add(s.date.substring(0, 7));
+  for (const k of Object.keys(DB.hourlyRates)) set.add(k);
+  if (DB.hireDate) set.add(DB.hireDate.substring(0, 7));
+  // 今年の12ヶ月は常に選べるようにする
+  for (let m = 1; m <= 12; m++) set.add(`${now.getFullYear()}-${pad(m)}`);
+  set.add(cur);
+
+  const months = [...set].sort().reverse(); // 新しい月から並べる
+  const keep = sel.value; // 同期などで作り直すとき、選択中の月を保つ
+  sel.innerHTML = '';
+  for (const val of months) {
+    const [y, m] = val.split('-');
     const opt = document.createElement('option');
     opt.value = val;
-    opt.textContent = `${year}年${m}月`;
-    if (val === cur) opt.selected = true;
+    opt.textContent = `${y}年${parseInt(m)}月`;
     sel.appendChild(opt);
   }
+  sel.value = (keep && months.includes(keep)) ? keep : cur;
+}
+
+// 同期でデータが増えたときに月の選択肢を作り直す
+function refreshMonthSelectors() {
+  initTabMonthSelector('punch-month');
+  initTabMonthSelector('shift-month');
+  initTabMonthSelector('summary-month');
 }
 
 // ---- 月次集計 ----
 function initMonthSelector() {
-  const sel = document.getElementById('summary-month');
-  const year = new Date().getFullYear();
-  const cur  = `${year}-${pad(new Date().getMonth()+1)}`;
-  for (let m = 1; m <= 12; m++) {
-    const val = `${year}-${pad(m)}`;
-    const opt = document.createElement('option');
-    opt.value = val;
-    opt.textContent = `${year}年${m}月`;
-    if (val === cur) opt.selected = true;
-    sel.appendChild(opt);
-  }
+  initTabMonthSelector('summary-month');
 }
 
 function renderSummary() {
@@ -3197,6 +3211,7 @@ async function autoPull() {
   if (!SYNC.key) return;
   const ok = await SYNC.pull();
   if (ok) {
+    refreshMonthSelectors();
     refreshPunchUI();
     renderShiftList();
     renderSummary();
