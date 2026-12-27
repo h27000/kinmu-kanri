@@ -1766,9 +1766,16 @@ function makeTimeSelect(id, value, style = '', defaultM = null, forceM = false) 
   // forceM のときは既存の分を無視して常に defaultM を初期選択（時は既存値を保持）
   const curM = forceM ? null : curMraw;
 
-  // 時セレクト（0〜26時）
+  // 時セレクト（0〜26時。26時＝翌2時まで対応）
   let hOpts = `<option value="">--</option>`;
-  for (let h = 8; h <= 21; h++) {
+  const hours = [];
+  for (let h = 0; h <= 26; h++) hours.push(h);
+  // 保存値が範囲外でも必ず選べるようにする（時刻が消えるのを防ぐ）
+  if (curH !== null && !Number.isNaN(curH) && !hours.includes(curH)) {
+    hours.push(curH);
+    hours.sort((a, b) => a - b);
+  }
+  for (const h of hours) {
     const label = h < 24 ? `${h}` : `翌${h - 24}`;
     const sel = curH === h ? 'selected' : '';
     hOpts += `<option value="${h}" ${sel}>${label}</option>`;
@@ -2115,9 +2122,15 @@ function renderShiftList() {
     const sh = parseInt(s.start);
     const eh = parseInt(s.end);
     if (editingShiftId === s.id) {
-      let startOpts = '', endOpts = '';
-      for (let h = 9; h <= 18; h++) startOpts += `<option value="${h}" ${sh===h?'selected':''}>${h}:00</option>`;
-      for (let h = 12; h <= 21; h++) endOpts   += `<option value="${h}" ${eh===h?'selected':''}>${h}:00</option>`;
+      // 保存値が範囲外でも必ず選べるようにする（時刻が消えるのを防ぐ）
+      const hourOpts = (from, to, cur) => {
+        const list = [];
+        for (let h = from; h <= to; h++) list.push(h);
+        if (!Number.isNaN(cur) && !list.includes(cur)) { list.push(cur); list.sort((a, b) => a - b); }
+        return list.map(h => `<option value="${h}" ${cur === h ? 'selected' : ''}>${h}:00</option>`).join('');
+      };
+      const startOpts = hourOpts(9, 18, sh);
+      const endOpts   = hourOpts(12, 21, eh);
       html += `<tr class="edit-row">
         <td colspan="5" style="padding:10px 8px">
           <div style="font-size:12px;color:#718096;margin-bottom:6px">${parseInt(m)}/${parseInt(d)}${dowSpan(dow)}</div>
